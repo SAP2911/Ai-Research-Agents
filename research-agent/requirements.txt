@@ -1,0 +1,12 @@
+langgraph>=0.2
+langchain-openai>=0.1
+langchain-core>=0.2
+tavily-python
+httpx
+beautifulsoup4
+fastapi
+python-multipart
+uvicorn[standard]
+jinja2
+rich
+python-dotenv

@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Research Agent — AI-Powered Deep Research</title>
+    <meta name="description" content="An AI research agent that searches the web, reads pages, and synthesises comprehensive reports." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- Marked.js for markdown rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        /* ── Reset & Tokens ─────────────────────────────────────────── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg-primary:   #0a0a0f;
+            --bg-card:      rgba(255, 255, 255, 0.04);
+            --bg-card-hover:rgba(255, 255, 255, 0.07);
+            --bg-input:     rgba(255, 255, 255, 0.06);
+            --border:       rgba(255, 255, 255, 0.08);
+            --border-focus: rgba(99, 102, 241, 0.6);
+            --text-primary: #e4e4e7;
+            --text-muted:   #71717a;
+            --text-dim:     #52525b;
+            --accent:       #818cf8;
+            --accent-glow:  rgba(129, 140, 248, 0.3);
+            --success:      #34d399;
+            --warning:      #fbbf24;
+            --danger:       #f87171;
+            --radius:       12px;
+            --radius-lg:    20px;
+            --font:         'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        html { font-size: 15px; }
+
+        body {
+            font-family: var(--font);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem 1rem;
+            overflow-x: hidden;
+        }
+
+        /* Subtle grid background */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+            background-size: 60px 60px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Accent glow blob */
+        body::after {
+            content: '';
+            position: fixed;
+            top: -200px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.4;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 800px;
+        }
+
+        /* ── Header ─────────────────────────────────────────────────── */
+        .header {
+            text-align: center;
+            margin-bottom: 2.5rem;
+        }
+
+        .header h1 {
+            font-size: 2.4rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            background: linear-gradient(135deg, #e0e7ff, var(--accent), #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+        }
+
+        .header p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            max-width: 480px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+
+        /* ── Search Card ────────────────────────────────────────────── */
+        .search-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 1.5rem;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            margin-bottom: 1.5rem;
+            transition: border-color 0.3s;
+        }
+
+        .search-card:focus-within {
+            border-color: var(--border-focus);
+        }
+
+        #query-form {
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        #query-input {
+            flex: 1;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 0.85rem 1.1rem;
+            color: var(--text-primary);
+            font-family: var(--font);
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        #query-input::placeholder { color: var(--text-dim); }
+
+        #query-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        #submit-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.85rem 1.6rem;
+            background: linear-gradient(135deg, var(--accent), #a78bfa);
+            color: #fff;
+            border: none;
+            border-radius: var(--radius);
+            font-family: var(--font);
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s;
+            white-space: nowrap;
+        }
+
+        #submit-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px var(--accent-glow);
+        }
+
+        #submit-btn:active { transform: translateY(0); }
+
+        #submit-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* ── Progress Panel ─────────────────────────────────────────── */
+        .progress-panel {
+            display: none;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 1.5rem;
+            backdrop-filter: blur(20px);
+            margin-bottom: 1.5rem;
+        }
+
+        .progress-panel.active { display: block; }
+
+        .progress-title {
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+            margin-bottom: 1rem;
+        }
+
+        .steps {
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+        }
+
+        .step {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            font-size: 0.9rem;
+            color: var(--text-dim);
+            transition: color 0.3s;
+        }
+
+        .step.active { color: var(--accent); font-weight: 500; }
+        .step.done   { color: var(--success); }
+
+        .step-icon {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: 2px solid currentColor;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.65rem;
+            flex-shrink: 0;
+            transition: all 0.3s;
+        }
+
+        .step.active .step-icon {
+            border-color: var(--accent);
+            box-shadow: 0 0 8px var(--accent-glow);
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        .step.done .step-icon {
+            background: var(--success);
+            border-color: var(--success);
+            color: var(--bg-primary);
+        }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 4px var(--accent-glow); }
+            50%      { box-shadow: 0 0 16px var(--accent-glow); }
+        }
+
+        .step-detail {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            margin-left: 2.2rem;
+            margin-top: -0.3rem;
+            line-height: 1.4;
+        }
+
+        .iteration-badge {
+            display: inline-block;
+            background: rgba(129, 140, 248, 0.15);
+            color: var(--accent);
+            font-size: 0.7rem;
+            font-weight: 600;
+            padding: 0.15rem 0.5rem;
+            border-radius: 999px;
+            margin-left: 0.5rem;
+        }
+
+        /* ── Report Card ────────────────────────────────────────────── */
+        .report-card {
+            display: none;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            backdrop-filter: blur(20px);
+            overflow: hidden;
+        }
+
+        .report-card.active { display: block; }
+
+        .report-header {
+            padding: 1.2rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .report-header h2 {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        #copy-btn {
+            padding: 0.4rem 0.9rem;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-muted);
+            font-family: var(--font);
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        #copy-btn:hover {
+            color: var(--text-primary);
+            border-color: var(--accent);
+        }
+
+        .report-body {
+            padding: 1.5rem;
+            line-height: 1.75;
+            font-size: 0.92rem;
+        }
+
+        .report-body h1, .report-body h2, .report-body h3 {
+            color: #f4f4f5;
+            margin-top: 1.6rem;
+            margin-bottom: 0.6rem;
+        }
+
+        .report-body h1 { font-size: 1.5rem; }
+        .report-body h2 { font-size: 1.2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.4rem; }
+        .report-body h3 { font-size: 1.05rem; }
+
+        .report-body p { margin-bottom: 0.8rem; color: var(--text-primary); }
+
+        .report-body ul, .report-body ol {
+            margin: 0.5rem 0 1rem 1.5rem;
+        }
+
+        .report-body li { margin-bottom: 0.35rem; }
+
+        .report-body a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        .report-body a:hover { text-decoration: underline; }
+
+        .report-body code {
+            background: rgba(255,255,255,0.06);
+            padding: 0.15rem 0.4rem;
+            border-radius: 5px;
+            font-size: 0.85em;
+        }
+
+        .report-body blockquote {
+            border-left: 3px solid var(--accent);
+            padding-left: 1rem;
+            margin: 1rem 0;
+            color: var(--text-muted);
+        }
+
+        /* ── Responsive ─────────────────────────────────────────────── */
+        @media (max-width: 600px) {
+            .header h1 { font-size: 1.8rem; }
+            #query-form { flex-direction: column; }
+            #submit-btn { width: 100%; justify-content: center; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>Research Agent</h1>
+            <p>Enter a question and the agent will search the web, read sources, and synthesise a comprehensive report with citations.</p>
+        </div>
+
+        <!-- Search -->
+        <div class="search-card">
+            <form id="query-form">
+                <input
+                    type="text"
+                    id="query-input"
+                    name="query"
+                    placeholder="e.g. What are the latest advances in AI agents for 2025?"
+                    autocomplete="off"
+                    required
+                />
+                <button type="submit" id="submit-btn">
+                    <span id="btn-text">Research</span>
+                    <svg id="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                </button>
+            </form>
+        </div>
+
+        <!-- Progress -->
+        <div class="progress-panel" id="progress-panel">
+            <div class="progress-title">Agent Progress</div>
+            <div class="steps" id="steps">
+                <div class="step" id="step-plan" data-node="plan">
+                    <div class="step-icon"></div>
+                    <span>Planning — breaking query into sub-questions</span>
+                </div>
+                <div class="step-detail" id="detail-plan"></div>
+
+                <div class="step" id="step-search" data-node="search">
+                    <div class="step-icon"></div>
+                    <span>Searching — querying the web &amp; reading pages</span>
+                </div>
+                <div class="step-detail" id="detail-search"></div>
+
+                <div class="step" id="step-reflect" data-node="reflect">
+                    <div class="step-icon"></div>
+                    <span>Reflecting — evaluating completeness</span>
+                </div>
+                <div class="step-detail" id="detail-reflect"></div>
+
+                <div class="step" id="step-synthesise" data-node="synthesise">
+                    <div class="step-icon"></div>
+                    <span>Synthesising — writing the report</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Report -->
+        <div class="report-card" id="report-card">
+            <div class="report-header">
+                <h2>📄 Research Report</h2>
+                <button id="copy-btn" onclick="copyReport()">Copy Markdown</button>
+            </div>
+            <div class="report-body" id="report-body"></div>
+        </div>
+    </div>
+
+    <script>
+        /* ── State ────────────────────────────────────────────────── */
+        let rawReport = '';
+        const nodeOrder = ['plan', 'search', 'reflect', 'synthesise'];
+        let currentNodeIdx = -1;
+
+        /* ── DOM refs ─────────────────────────────────────────────── */
+        const form       = document.getElementById('query-form');
+        const input      = document.getElementById('query-input');
+        const submitBtn  = document.getElementById('submit-btn');
+        const btnText    = document.getElementById('btn-text');
+        const progress   = document.getElementById('progress-panel');
+        const reportCard = document.getElementById('report-card');
+        const reportBody = document.getElementById('report-body');
+
+        /* ── Helpers ──────────────────────────────────────────────── */
+        function resetSteps() {
+            nodeOrder.forEach(n => {
+                const el = document.getElementById('step-' + n);
+                el.classList.remove('active', 'done');
+                el.querySelector('.step-icon').textContent = '';
+                const detail = document.getElementById('detail-' + n);
+                if (detail) detail.textContent = '';
+            });
+            currentNodeIdx = -1;
+        }
+
+        function activateNode(name) {
+            const idx = nodeOrder.indexOf(name);
+            if (idx < 0) return;
+
+            // Mark all previous steps as done
+            for (let i = 0; i <= idx; i++) {
+                const el = document.getElementById('step-' + nodeOrder[i]);
+                if (i < idx) {
+                    el.classList.remove('active');
+                    el.classList.add('done');
+                    el.querySelector('.step-icon').textContent = '✓';
+                } else {
+                    el.classList.remove('done');
+                    el.classList.add('active');
+                    el.querySelector('.step-icon').textContent = '';
+                }
+            }
+            currentNodeIdx = idx;
+        }
+
+        function markAllDone() {
+            nodeOrder.forEach(n => {
+                const el = document.getElementById('step-' + n);
+                el.classList.remove('active');
+                el.classList.add('done');
+                el.querySelector('.step-icon').textContent = '✓';
+            });
+        }
+
+        function copyReport() {
+            navigator.clipboard.writeText(rawReport).then(() => {
+                const btn = document.getElementById('copy-btn');
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy Markdown', 1500);
+            });
+        }
+
+        /* ── Form submit ──────────────────────────────────────────── */
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const query = input.value.trim();
+            if (!query) return;
+
+            // UI: show progress, hide old report
+            submitBtn.disabled = true;
+            btnText.textContent = 'Researching…';
+            progress.classList.add('active');
+            reportCard.classList.remove('active');
+            reportBody.innerHTML = '';
+            rawReport = '';
+            resetSteps();
+
+            try {
+                const formData = new FormData();
+                formData.append('query', query);
+
+                const resp = await fetch('/research', {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                const reader = resp.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop(); // keep incomplete line
+
+                    for (const line of lines) {
+                        if (!line.startsWith('data: ')) continue;
+                        const jsonStr = line.slice(6).trim();
+                        if (!jsonStr) continue;
+
+                        try {
+                            const data = JSON.parse(jsonStr);
+
+                            if (data.node) {
+                                activateNode(data.node);
+                            }
+
+                            // Show sub-questions
+                            if (data.sub_questions) {
+                                const detail = document.getElementById('detail-plan');
+                                detail.innerHTML = data.sub_questions
+                                    .map((q, i) => `${i + 1}. ${q}`)
+                                    .join('<br/>');
+                            }
+
+                            // Show source count
+                            if (data.sources_count !== undefined) {
+                                const detail = document.getElementById('detail-search');
+                                detail.textContent = `${data.sources_count} sources collected`;
+                            }
+
+                            // Show reflection status
+                            if (data.node === 'reflect') {
+                                const detail = document.getElementById('detail-reflect');
+                                const badge = data.iteration
+                                    ? `<span class="iteration-badge">Iteration ${data.iteration}</span>` : '';
+                                detail.innerHTML = (data.sufficient ? '✅ Sufficient' : '❌ Gaps found') + badge;
+                            }
+
+                            // Show final report
+                            if (data.done && data.report) {
+                                rawReport = data.report;
+                                markAllDone();
+                                reportBody.innerHTML = marked.parse(data.report);
+                                reportCard.classList.add('active');
+                            }
+
+                            if (data.finished) {
+                                markAllDone();
+                            }
+                        } catch (parseErr) {
+                            // ignore unparseable lines
+                        }
+                    }
+                }
+            } catch (err) {
+                reportBody.innerHTML = `<p style="color:var(--danger)">Error: ${err.message}</p>`;
+                reportCard.classList.add('active');
+            } finally {
+                submitBtn.disabled = false;
+                btnText.textContent = 'Research';
+            }
+        });
+    </script>
+</body>
+</html>
